@@ -1,0 +1,1168 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0"/>
+<title>Doin — TSC ShiftSync Live</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700;800;900&family=Barlow+Condensed:wght@500;600;700;800;900&display=swap" rel="stylesheet"/>
+<!-- Firebase SDK v9 compat -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
+<style>
+:root{
+  --bg:#080808;--s1:#0f0f0f;--s2:#141414;--s3:#1a1a1a;--s4:#202020;
+  --border:rgba(255,255,255,0.06);--border2:rgba(255,255,255,0.11);--border3:rgba(255,255,255,0.20);
+  --y:#f5c800;--y2:#ffd93d;--ys:rgba(245,200,0,0.09);--yb:rgba(245,200,0,0.28);
+  --text:#ebebeb;--muted:#5a5a5a;--faint:#1c1c1c;
+  --r:8px;--rl:13px;--rx:18px;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+html{scroll-behavior:smooth;}
+body{font-family:'Barlow',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;background-image:radial-gradient(rgba(245,200,0,0.04) 1px,transparent 1px);background-size:28px 28px;pointer-events:none;z-index:0;}
+.wrap{position:relative;z-index:1;max-width:1320px;margin:0 auto;padding:0 1rem 5rem;}
+/* NAV */
+.nav{display:flex;align-items:center;justify-content:space-between;padding:1rem;border-bottom:1px solid var(--border2);margin:0 -1rem 2rem;position:sticky;top:0;z-index:90;background:rgba(8,8,8,0.97);backdrop-filter:blur(18px);}
+.logo{display:flex;align-items:center;gap:10px;cursor:pointer;}
+.logo-icon{width:34px;height:34px;background:var(--y);border-radius:8px;display:flex;align-items:center;justify-content:center;position:relative;flex-shrink:0;}
+.logo-icon::before{content:'';position:absolute;width:16px;height:16px;border-radius:50%;background:var(--bg);}
+.logo-icon::after{content:'';position:absolute;width:8px;height:8px;border-radius:50%;background:var(--y);}
+.logo-words{display:flex;flex-direction:column;line-height:1;}
+.logo-main{font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:21px;letter-spacing:.06em;color:#fff;}
+.logo-main span{color:var(--y);}
+.logo-sub{font-size:9px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;color:var(--y);margin-top:2px;}
+.nav-right{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.nav-btns{display:flex;gap:2px;}
+.nav-btns button{background:none;border:none;color:var(--muted);font-family:'Barlow',sans-serif;font-size:12px;font-weight:700;padding:7px 13px;border-radius:99px;cursor:pointer;transition:all .18s;}
+.nav-btns button:hover{color:var(--text);background:var(--s3);}
+.nav-btns button.act{background:var(--ys);border:1px solid var(--yb);color:var(--y);}
+.sync-pill{display:inline-flex;align-items:center;gap:5px;font-size:9px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:4px 10px;border-radius:99px;transition:all .3s;}
+.sync-pill.live{background:var(--ys);border:1px solid var(--yb);color:var(--y);}
+.sync-pill.offline{background:rgba(200,30,30,.09);border:1px solid rgba(200,30,30,.28);color:#e05050;}
+.sync-dot{width:5px;height:5px;border-radius:50%;flex-shrink:0;}
+.sync-pill.live .sync-dot{background:var(--y);animation:blink 1.5s infinite;}
+.sync-pill.offline .sync-dot{background:#e05050;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:.2;}}
+/* VIEWS */
+.view{display:none;animation:fu .26s ease;}.view.active{display:block;}
+@keyframes fu{from{opacity:0;transform:translateY(14px);}to{opacity:1;transform:translateY(0);}}
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:7px;padding:9px 18px;border-radius:var(--r);font-family:'Barlow',sans-serif;font-size:12px;font-weight:700;cursor:pointer;border:1px solid var(--border2);background:var(--s3);color:var(--text);transition:all .16s;white-space:nowrap;}
+.btn:hover{border-color:var(--border3);transform:translateY(-1px);}.btn:active{transform:scale(.98);}
+.btn-y{background:var(--y);border-color:var(--y);color:#080808;font-weight:800;}.btn-y:hover{background:var(--y2);}
+.btn-out{background:transparent;border-color:var(--yb);color:var(--y);}.btn-out:hover{background:var(--ys);}
+.btn-red{background:rgba(200,30,30,.13);border-color:rgba(200,30,30,.32);color:#e05050;}
+.btn-green{background:rgba(30,160,30,.11);border-color:rgba(30,160,30,.30);color:#3dc83d;}
+.btn-sm{padding:6px 12px;font-size:11px;border-radius:6px;}.btn-full{width:100%;justify-content:center;}
+.actions{display:flex;gap:8px;margin-top:1.2rem;flex-wrap:wrap;}
+/* FORM */
+.fcard{background:var(--s1);border:1px solid var(--border2);border-radius:var(--rx);padding:2rem;max-width:440px;margin:0 auto;}
+.ftitle{font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:26px;color:#fff;text-transform:uppercase;letter-spacing:.02em;margin-bottom:4px;}
+.fsub{font-size:12px;color:var(--muted);margin-bottom:1.5rem;line-height:1.65;}
+.field{margin-bottom:1.1rem;}
+.field label{font-size:10px;font-weight:800;color:var(--muted);letter-spacing:.09em;text-transform:uppercase;display:block;margin-bottom:7px;}
+.field select,.field input[type=text],.field input[type=password],.field input[type=date]{width:100%;background:var(--bg);border:1px solid var(--border2);border-radius:var(--r);color:var(--text);font-family:'Barlow',sans-serif;font-size:14px;padding:10px 13px;outline:none;transition:all .16s;appearance:none;-webkit-appearance:none;}
+.field select{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%235a5a5a' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;padding-right:32px;}
+.field select:focus,.field input:focus{border-color:var(--y);box-shadow:0 0 0 3px rgba(245,200,0,.07);}
+.field select option{background:#141414;}
+/* ALERTS */
+.alert{padding:10px 14px;border-radius:var(--r);font-size:12px;font-weight:600;display:flex;align-items:flex-start;gap:8px;margin-top:.8rem;line-height:1.55;}
+.al-y{background:var(--ys);border:1px solid var(--yb);color:var(--y);}
+.al-r{background:rgba(200,30,30,.11);border:1px solid rgba(200,30,30,.28);color:#e05050;}
+.al-g{background:rgba(30,160,30,.10);border:1px solid rgba(30,160,30,.28);color:#3dc83d;}
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:3px;padding:3px 8px;border-radius:99px;font-size:10px;font-weight:800;letter-spacing:.04em;}
+.b-y{background:var(--ys);color:var(--y);border:1px solid var(--yb);}
+.b-g{background:rgba(30,160,30,.11);color:#3dc83d;border:1px solid rgba(30,160,30,.28);}
+.b-r{background:rgba(200,30,30,.11);color:#e05050;border:1px solid rgba(200,30,30,.28);}
+.b-m{background:var(--faint);color:var(--muted);border:1px solid var(--border);}
+.b-o{background:rgba(220,100,0,.14);color:#e07020;border:1px solid rgba(220,100,0,.32);}
+/* PANELS */
+.panel{background:var(--s1);border:1px solid var(--border);border-radius:var(--rl);margin-bottom:1.2rem;overflow:hidden;}
+.ph{padding:.8rem 1.3rem;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:7px;}
+.ph h3{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:14px;color:#fff;text-transform:uppercase;letter-spacing:.05em;}
+/* TABS */
+.tabs{display:flex;gap:3px;flex-wrap:wrap;background:var(--s1);border:1px solid var(--border);border-radius:99px;padding:4px;margin-bottom:1.4rem;width:fit-content;}
+.tb{padding:6px 16px;border-radius:99px;font-size:11px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;background:none;border:none;color:var(--muted);cursor:pointer;font-family:'Barlow',sans-serif;transition:all .18s;}
+.tb.act{background:var(--y);color:#080808;}.tb:hover:not(.act){color:var(--text);}
+.atab{display:none;}.atab.active{display:block;animation:fu .2s ease;}
+/* STATS */
+.astats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:1.6rem;}
+.asc{background:var(--s1);border:1px solid var(--border);border-radius:var(--rl);padding:1.1rem 1.3rem;}
+.asc .sv{font-family:'Barlow Condensed',sans-serif;font-size:36px;font-weight:900;line-height:1;color:var(--y);}
+.asc .sl{font-size:10px;color:var(--muted);margin-top:5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;}
+/* MEMBER ROW */
+.mrow{display:flex;align-items:center;gap:11px;padding:11px 1.3rem;border-bottom:1px solid var(--border);transition:background .13s;}
+.mrow:last-child{border-bottom:none;}.mrow:hover{background:var(--s2);}
+.av{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:800;flex-shrink:0;}
+.av0{background:rgba(245,200,0,.16);color:var(--y);}
+.av1{background:rgba(220,90,0,.16);color:#e05a00;}
+.av2{background:rgba(30,170,30,.16);color:#1eaa1e;}
+.av3{background:rgba(0,110,220,.16);color:#006edc;}
+.av4{background:rgba(150,30,200,.16);color:#9620c8;}
+.av5{background:rgba(0,170,150,.16);color:#00aa96;}
+.av6{background:rgba(220,130,0,.16);color:#dc8200;}
+.minfo{flex:1;min-width:0;}
+.mname{font-family:'Barlow Condensed',sans-serif;font-size:15px;font-weight:800;color:#fff;text-transform:uppercase;letter-spacing:.02em;}
+.mdetail{font-size:11px;color:var(--muted);margin-top:2px;}
+.back-btn{display:inline-flex;align-items:center;gap:6px;color:var(--muted);font-size:12px;cursor:pointer;background:none;border:none;font-family:'Barlow',sans-serif;font-weight:700;padding:0;margin-bottom:1.6rem;transition:color .16s;}
+.back-btn:hover{color:var(--text);}
+/* SCHEDULE TABLE */
+.sched-outer{overflow-x:auto;border-radius:var(--rl);border:1px solid var(--border2);}
+.st{border-collapse:collapse;width:100%;min-width:820px;}
+.st .tr-title td{background:var(--y);color:#080808;font-family:'Barlow Condensed',sans-serif;font-weight:900;text-align:center;padding:9px 14px;letter-spacing:.05em;text-transform:uppercase;font-size:15px;}
+.st .tr-sub td{background:#131000;color:var(--y);font-size:11px;font-weight:700;text-align:center;padding:5px 14px;letter-spacing:.07em;text-transform:uppercase;}
+.st thead th{background:var(--s3);font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:11px;letter-spacing:.07em;text-transform:uppercase;color:var(--y);padding:8px 5px;border:1px solid var(--border2);text-align:center;white-space:nowrap;}
+.st thead th.th-name{text-align:left;padding-left:12px;color:#888;min-width:100px;}
+.st thead th.th-today{border-bottom:2px solid var(--y)!important;}
+.st .tr-date td{background:var(--s2);font-size:10px;font-weight:700;color:var(--muted);text-align:center;padding:5px 4px;border:1px solid var(--border);}
+.st .tr-date td.td-namelbl{text-align:left;padding-left:12px;font-size:10px;color:#333;text-transform:uppercase;letter-spacing:.05em;}
+.st .tr-date td.td-today{color:var(--y);}
+.st tbody tr:hover td{filter:brightness(1.10);}
+.st tbody td{border:1px solid var(--border);padding:0;vertical-align:middle;text-align:center;}
+.st tbody td.td-name{background:var(--s3);font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:13px;color:#ccc;text-align:left;padding:0 13px;border-right:1px solid var(--border2);white-space:nowrap;letter-spacing:.02em;height:42px;}
+.td-today-col{border-left:1px solid rgba(245,200,0,.22)!important;border-right:1px solid rgba(245,200,0,.22)!important;}
+/* CELL TYPES */
+.c-off{display:flex;align-items:center;justify-content:center;height:42px;background:rgba(245,200,0,.07);}
+.off-lbl{font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:11px;letter-spacing:.07em;color:var(--y);background:rgba(245,200,0,.12);border:1px solid var(--yb);padding:3px 8px;border-radius:5px;text-transform:uppercase;}
+.c-slot{display:flex;flex-direction:column;align-items:center;justify-content:center;height:42px;padding:3px;gap:1px;}
+.cs-time{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:12px;letter-spacing:.03em;color:#fff;white-space:nowrap;line-height:1;}
+.cs-who{font-size:9px;font-weight:700;color:rgba(255,255,255,0.45);white-space:nowrap;line-height:1;}
+.sl-00{background:rgba(0,70,180,.20);}
+.sl-03{background:rgba(190,70,0,.38);border-left:2px solid rgba(245,200,0,.5)!important;}
+.sl-06{background:rgba(0,100,50,.22);}
+.sl-09{background:rgba(100,0,0,.20);}
+.sl-12{background:rgba(0,50,110,.22);}
+.sl-15{background:rgba(70,0,110,.22);}
+.sl-18{background:rgba(0,90,70,.22);}
+.sl-21{background:rgba(90,70,0,.22);}
+.c-pending{display:flex;align-items:center;justify-content:center;height:42px;background:var(--s1);}
+.pd-lbl{font-size:10px;color:#2a2a2a;font-weight:700;}
+/* WEEK GRID (member picker) */
+.week-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:7px;margin-bottom:1rem;}
+.dc{border:1px solid var(--border);border-radius:var(--r);overflow:hidden;transition:border-color .18s;}
+.dc.dc-off{border-color:var(--yb);}.dc.dc-today{border-color:rgba(245,200,0,.40);}
+.dc-head{background:var(--s2);border-bottom:1px solid var(--border);padding:7px 5px;text-align:center;}
+.dch-day{font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:12px;color:#fff;text-transform:uppercase;letter-spacing:.04em;}
+.dch-date{font-size:9px;color:var(--muted);margin-top:1px;}
+.dch-today{display:inline-block;font-size:8px;font-weight:800;letter-spacing:.07em;background:var(--y);color:#080808;border-radius:99px;padding:1px 6px;margin-top:3px;text-transform:uppercase;}
+.dc-body{padding:6px 5px;}
+.off-tog{width:100%;padding:5px 3px;border-radius:6px;border:1px solid var(--border2);background:none;color:var(--muted);font-family:'Barlow',sans-serif;font-size:9px;font-weight:800;cursor:pointer;transition:all .16s;margin-bottom:5px;letter-spacing:.05em;text-transform:uppercase;}
+.off-tog:hover:not(:disabled){border-color:var(--yb);color:var(--y);background:var(--ys);}
+.off-tog.is-off{background:var(--ys);border-color:var(--yb);color:var(--y);}
+.off-tog:disabled{opacity:.32;cursor:not-allowed;}
+.slot-sel{width:100%;background:var(--bg);border:1px solid var(--border2);border-radius:6px;color:var(--text);font-family:'Barlow',sans-serif;font-size:9px;font-weight:700;padding:6px 4px;outline:none;appearance:none;-webkit-appearance:none;transition:border-color .16s;}
+.slot-sel:focus{border-color:var(--y);}.slot-sel:disabled{opacity:.28;cursor:not-allowed;}
+.slot-sel option{background:#141414;}
+.dc.dc-off .slot-sel{display:none;}
+.cap-bar{display:flex;gap:3px;margin-top:3px;justify-content:center;}
+.cap-dot{width:6px;height:6px;border-radius:50%;background:var(--s4);}
+.cap-dot.filled{background:var(--y);}.cap-dot.filled.s1{background:#e07020;}
+/* PROGRESS */
+.prog-row{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:1.3rem;}
+.prog-day{background:var(--s2);border:1px solid var(--border);border-radius:6px;padding:6px 5px;text-align:center;}
+.prog-day-name{font-size:9px;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.06em;margin-bottom:5px;}
+.prog-bar{height:4px;background:var(--s4);border-radius:2px;overflow:hidden;margin-bottom:4px;}
+.prog-fill{height:100%;border-radius:2px;transition:width .3s;}
+.prog-fill.complete{background:var(--y);}.prog-fill.partial{background:#e07020;}.prog-fill.empty{background:#333;}
+.prog-pct{font-size:9px;font-weight:700;color:var(--muted);}
+/* PIN TABLE */
+.ptable{width:100%;border-collapse:collapse;font-size:12px;}
+.ptable th{text-align:left;padding:8px 1.3rem;border-bottom:1px solid var(--border);color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;}
+.ptable td{padding:10px 1.3rem;border-bottom:1px solid var(--border);color:var(--text);}
+.ptable tr:last-child td{border-bottom:none;}.ptable tr:hover td{background:var(--s2);}
+.pin-d{font-family:monospace;font-size:14px;letter-spacing:.12em;color:var(--y);}
+/* TICKER */
+.ticker{display:flex;align-items:center;gap:7px;font-size:11px;color:var(--muted);margin-top:8px;}
+.ticker .ld{width:6px;height:6px;border-radius:50%;background:#3dc83d;animation:blink 1.5s infinite;flex-shrink:0;}
+/* SLOT CONFIG TABLE */
+.scfg{width:100%;border-collapse:collapse;font-size:12px;margin-bottom:1rem;}
+.scfg th{padding:7px 10px;text-align:left;font-size:10px;font-weight:800;color:var(--muted);background:var(--s2);border-bottom:1px solid var(--border);letter-spacing:.07em;text-transform:uppercase;}
+.scfg td{padding:7px 8px;border-bottom:1px solid var(--border);vertical-align:middle;}
+.scfg tr:last-child td{border-bottom:none;}
+.scfg input[type=text]{background:var(--bg);border:1px solid var(--border2);border-radius:5px;color:var(--text);font-family:'Barlow',sans-serif;font-size:12px;padding:5px 8px;outline:none;width:100%;min-width:110px;}
+.scfg input[type=text]:focus,.scfg input[type=number]:focus{border-color:var(--y);}
+.scfg input[type=number]{background:var(--bg);border:1px solid var(--border2);border-radius:5px;color:var(--text);font-family:'Barlow',sans-serif;font-size:12px;padding:5px 8px;outline:none;width:58px;}
+.scfg input[type=checkbox]{accent-color:var(--y);width:14px;height:14px;cursor:pointer;}
+/* WEEK NAV */
+.wknav{display:flex;align-items:center;gap:8px;}
+.wknav button{background:var(--s2);border:1px solid var(--border2);border-radius:6px;color:var(--muted);font-size:14px;padding:4px 12px;cursor:pointer;font-family:'Barlow',sans-serif;font-weight:700;transition:all .16s;}
+.wknav button:hover{border-color:var(--yb);color:var(--y);}
+.wknav .wk-lbl{font-family:'Barlow Condensed',sans-serif;font-size:13px;font-weight:800;color:var(--y);letter-spacing:.04em;min-width:160px;text-align:center;}
+/* TOAST */
+.toast-wrap{position:fixed;bottom:1.5rem;right:1.5rem;z-index:9999;display:flex;flex-direction:column;gap:7px;pointer-events:none;}
+.toast{padding:10px 15px;border-radius:var(--r);font-size:12px;font-weight:700;pointer-events:auto;animation:toastIn .3s ease;box-shadow:0 6px 24px rgba(0,0,0,.5);max-width:300px;}
+@keyframes toastIn{from{opacity:0;transform:translateX(16px);}to{opacity:1;transform:translateX(0);}}
+.t-g{background:#0a2a0a;border:1px solid rgba(30,160,30,.4);color:#3dc83d;}
+.t-r{background:#2a0808;border:1px solid rgba(200,30,30,.4);color:#e05050;}
+.t-y{background:#1a1400;border:1px solid var(--yb);color:var(--y);}
+/* LOADING */
+.loading-overlay{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9999;gap:16px;}
+.loading-spinner{width:36px;height:36px;border:3px solid var(--border2);border-top-color:var(--y);border-radius:50%;animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+/* FOOTER */
+.footer{border-top:1px solid var(--border);margin-top:4rem;padding-top:1.6rem;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;}
+.footer-logo{font-family:'Barlow Condensed',sans-serif;font-weight:900;font-size:17px;color:rgba(255,255,255,.22);letter-spacing:.06em;}
+.footer p{font-size:11px;color:var(--muted);}
+hr.dv{border:none;border-top:1px solid var(--border);margin:1.3rem 0;}
+@media(max-width:860px){.astats{grid-template-columns:repeat(2,1fr);}.week-grid{grid-template-columns:repeat(4,1fr);}.prog-row{grid-template-columns:repeat(4,1fr);}.nav-btns button{padding:6px 9px;font-size:11px;}}
+@media(max-width:520px){.week-grid{grid-template-columns:repeat(2,1fr);}.prog-row{grid-template-columns:repeat(2,1fr);}body::before{display:none;}}
+</style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="loading-overlay" class="loading-overlay">
+  <div class="logo-icon" style="width:48px;height:48px;"></div>
+  <div class="loading-spinner"></div>
+  <div style="font-family:'Barlow Condensed',sans-serif;font-size:14px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase;">Connecting to Firebase…</div>
+</div>
+
+<div class="toast-wrap" id="toast-wrap"></div>
+
+<div class="wrap">
+<!-- NAV -->
+<nav class="nav">
+  <div class="logo" onclick="gotoHome()">
+    <div class="logo-icon"></div>
+    <div class="logo-words">
+      <div class="logo-main">D<span>OIN</span></div>
+      <div class="logo-sub">TSC ShiftSync Live</div>
+    </div>
+  </div>
+  <div class="nav-right">
+    <div class="sync-pill offline" id="sync-pill"><div class="sync-dot"></div><span id="sync-txt">Connecting…</span></div>
+    <div class="nav-btns">
+      <button id="nb-home" class="act" onclick="gotoHome()">Home</button>
+      <button id="nb-board" onclick="gotoBoard()">📊 Schedule</button>
+      <button id="nb-member" onclick="goMemberLogin()">Member</button>
+      <button id="nb-admin" onclick="goAdminLogin()">Admin</button>
+    </div>
+  </div>
+</nav>
+
+<!-- ══ LANDING ══════════════════════════════════════════ -->
+<div id="v-landing" class="view active">
+  <div style="padding:2.5rem 0 3rem;">
+    <div style="display:inline-flex;align-items:center;gap:7px;background:var(--ys);border:1px solid var(--yb);color:var(--y);font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;padding:5px 13px;border-radius:99px;margin-bottom:1.3rem;">
+      <span style="width:5px;height:5px;border-radius:50%;background:var(--y);animation:blink 2s infinite;display:inline-block;"></span>Real-Time · Firebase Sync
+    </div>
+    <h1 style="font-family:'Barlow Condensed',sans-serif;font-size:clamp(34px,5vw,58px);font-weight:900;line-height:1;color:#fff;text-transform:uppercase;margin-bottom:1rem;">
+      TSC Support<br/><span style="color:var(--y);">ShiftSync</span> Live
+    </h1>
+    <p style="font-size:13px;color:var(--muted);max-width:480px;margin-bottom:2rem;line-height:1.75;">
+      Every agent picks their slot per day. Changes are <strong style="color:#fff;">instantly visible on all devices</strong> via Firebase Realtime Database. Admin controls time slots, dates, and team members.
+    </p>
+    <div style="display:flex;gap:9px;flex-wrap:wrap;">
+      <button class="btn btn-y" onclick="goMemberLogin()">👤 Member Portal</button>
+      <button class="btn btn-out" onclick="goAdminLogin()">🛡 Admin Panel</button>
+      <button class="btn" onclick="gotoBoard()">📊 Live Schedule</button>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="ph"><h3>📋 Slot Rules</h3></div>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:0;">
+      <div style="padding:1rem;border-right:1px solid var(--border);">
+        <div style="font-size:18px;margin-bottom:.4rem;">🌙</div>
+        <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:12px;color:#fff;text-transform:uppercase;margin-bottom:3px;">03:00–09:00</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.6;">Only <strong style="color:var(--y);">1 person</strong> per day.</div>
+      </div>
+      <div style="padding:1rem;border-right:1px solid var(--border);">
+        <div style="font-size:18px;margin-bottom:.4rem;">👥</div>
+        <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:12px;color:#fff;text-transform:uppercase;margin-bottom:3px;">Other slots</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.6;"><strong style="color:var(--y);">2 people</strong> per slot.</div>
+      </div>
+      <div style="padding:1rem;border-right:1px solid var(--border);">
+        <div style="font-size:18px;margin-bottom:.4rem;">🚫</div>
+        <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:12px;color:#fff;text-transform:uppercase;margin-bottom:3px;">Mon–Fri 9–18</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.6;">In-house hours blocked.</div>
+      </div>
+      <div style="padding:1rem;">
+        <div style="font-size:18px;margin-bottom:.4rem;">📅</div>
+        <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:12px;color:#fff;text-transform:uppercase;margin-bottom:3px;">Off Days</div>
+        <div style="font-size:11px;color:var(--muted);line-height:1.6;"><strong style="color:var(--y);">2 off days</strong>/agent. Max 2/day.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="ph"><h3>📊 This Week — Schedule Completion</h3><button class="btn btn-sm" onclick="gotoBoard()">Full Schedule →</button></div>
+    <div style="padding:1rem;" id="landing-prog"></div>
+  </div>
+
+  <div class="panel">
+    <div class="ph"><h3>🔐 Team Login Credentials</h3><span style="font-size:11px;color:var(--muted);">Click any card to copy</span></div>
+    <div id="cred-grid" style="display:grid;grid-template-columns:repeat(4,1fr);"></div>
+  </div>
+</div>
+
+<!-- ══ LIVE BOARD ════════════════════════════════════════ -->
+<div id="v-board" class="view">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:1.3rem;flex-wrap:wrap;gap:10px;">
+    <div>
+      <div style="font-family:'Barlow Condensed',sans-serif;font-size:21px;font-weight:900;color:#fff;text-transform:uppercase;">📊 TSC Support — Live Schedule</div>
+      <div style="font-size:11px;color:var(--muted);margin-top:3px;" id="board-lbl"></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div class="wknav">
+        <button onclick="boardWeek(-1)">‹</button>
+        <span class="wk-lbl" id="board-wk-lbl"></span>
+        <button onclick="boardWeek(1)">›</button>
+      </div>
+      <button class="btn btn-sm" onclick="gotoHome()">← Back</button>
+    </div>
+  </div>
+  <div class="prog-row" id="board-prog"></div>
+  <div class="sched-outer" id="pub-sched"></div>
+  <div class="ticker"><div class="ld"></div><span>Live Firebase · updated <span id="pub-last">—</span></span></div>
+</div>
+
+<!-- ══ MEMBER LOGIN ══════════════════════════════════════ -->
+<div id="v-member-login" class="view">
+  <button class="back-btn" onclick="gotoHome()">← Back</button>
+  <div class="fcard">
+    <div class="ftitle">Member Sign In</div>
+    <div class="fsub">Select your name and enter your 4-digit PIN.</div>
+    <div class="field"><label>Your name</label><select id="ml-name"><option value="">— select name —</option></select></div>
+    <div class="field"><label>PIN</label><input type="password" id="ml-pin" maxlength="4" placeholder="••••" onkeydown="if(event.key==='Enter')doMemberLogin()"/></div>
+    <div id="ml-msg"></div>
+    <div class="actions"><button class="btn btn-y btn-full" onclick="doMemberLogin()">Sign in →</button></div>
+  </div>
+</div>
+
+<!-- ══ MEMBER DASHBOARD ══════════════════════════════════ -->
+<div id="v-member-dash" class="view">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:1.3rem;flex-wrap:wrap;gap:8px;">
+    <div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:2px;text-transform:uppercase;letter-spacing:.08em;">Signed in as</div>
+      <div id="m-greet" style="font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:900;color:#fff;text-transform:uppercase;letter-spacing:.02em;"></div>
+      <div id="m-week-lbl" style="font-size:11px;color:var(--muted);margin-top:2px;"></div>
+    </div>
+    <button class="back-btn" onclick="doMemberLogout()" style="margin-bottom:0;">← Sign out</button>
+  </div>
+  <div id="m-locked-bar" class="alert al-y" style="display:none;margin-bottom:1rem;">🔒 Your schedule is saved &amp; locked. Click <strong>Edit</strong> to change it.</div>
+  <div class="panel" style="margin-bottom:1.1rem;">
+    <div class="ph">
+      <h3>🗓 Weekly Schedule Picker</h3>
+      <div style="display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+        <span class="badge b-m" id="m-offbadge">0/2 off days</span>
+        <span class="badge b-m" id="m-0309badge">⭐ 03:00–09:00: not set</span>
+        <span class="badge b-m" id="m-completebadge">Completion: 0%</span>
+      </div>
+    </div>
+    <div style="padding:1.1rem;">
+      <p style="font-size:11px;color:var(--muted);margin-bottom:1rem;line-height:1.75;">
+        Pick your slot for each day. Mark exactly <strong style="color:var(--y);">2 OFF days</strong>.
+        <span style="color:rgba(245,200,0,.6);">⭐ 03:00–09:00 = 1 person only. 👥 All other slots need 2 people.</span>
+      </p>
+      <div class="week-grid" id="m-day-grid"></div>
+      <div id="m-msg"></div>
+      <div class="actions">
+        <button class="btn btn-y" id="m-save-btn" onclick="doSaveMember()">💾 Save &amp; Lock</button>
+        <button class="btn btn-red" id="m-edit-btn" onclick="doUnlockMember()" style="display:none;">✏️ Edit</button>
+      </div>
+    </div>
+  </div>
+  <div class="panel" style="margin-bottom:1.1rem;">
+    <div class="ph"><h3>🔑 Change My PIN</h3></div>
+    <div style="padding:1.1rem;max-width:360px;">
+      <div class="field"><label>Current PIN</label><input type="password" id="pin-current" maxlength="4" placeholder="••••"/></div>
+      <div class="field"><label>New PIN (4 digits)</label><input type="password" id="pin-new" maxlength="4" placeholder="••••"/></div>
+      <div class="field"><label>Confirm New PIN</label><input type="password" id="pin-confirm" maxlength="4" placeholder="••••"/></div>
+      <div id="pin-msg"></div>
+      <div class="actions"><button class="btn btn-y" onclick="doChangePIN()">🔑 Update PIN</button></div>
+    </div>
+  </div>
+  <div class="panel">
+    <div class="ph"><h3>📊 Live Schedule (all members)</h3><button class="btn btn-sm btn-out" onclick="gotoBoard()">Full board →</button></div>
+    <div style="padding:.5rem;"><div class="prog-row" style="margin-bottom:.5rem;" id="m-prog-row"></div></div>
+    <div class="sched-outer" id="m-mini-sched"></div>
+  </div>
+</div>
+
+<!-- ══ ADMIN LOGIN ═══════════════════════════════════════ -->
+<div id="v-admin-login" class="view">
+  <button class="back-btn" onclick="gotoHome()">← Back</button>
+  <div class="fcard">
+    <div class="ftitle">Admin Sign In</div>
+    <div class="fsub">Enter admin password to access schedule management.</div>
+    <div class="field"><label>Password</label><input type="password" id="al-pass" placeholder="Admin password" onkeydown="if(event.key==='Enter')doAdminLogin()"/></div>
+    <div id="al-msg"></div>
+    <div class="actions"><button class="btn btn-y btn-full" onclick="doAdminLogin()">Sign in →</button></div>
+  </div>
+</div>
+
+<!-- ══ ADMIN DASHBOARD ═══════════════════════════════════ -->
+<div id="v-admin-dash" class="view">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-bottom:1.5rem;flex-wrap:wrap;gap:8px;">
+    <div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:2px;text-transform:uppercase;letter-spacing:.08em;">Admin Panel</div>
+      <div style="font-family:'Barlow Condensed',sans-serif;font-size:26px;font-weight:900;color:#fff;text-transform:uppercase;">Schedule Management</div>
+      <div id="adm-week-lbl" style="font-size:11px;color:var(--y);margin-top:2px;"></div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+      <div class="wknav">
+        <button onclick="adminWeek(-1)">‹</button>
+        <span class="wk-lbl" id="adm-wk-lbl"></span>
+        <button onclick="adminWeek(1)">›</button>
+      </div>
+      <button class="back-btn" onclick="doAdminLogout()" style="margin-bottom:0;">← Sign out</button>
+    </div>
+  </div>
+  <div class="astats" id="admin-stats"></div>
+  <div class="tabs">
+    <button class="tb act" onclick="swTab('at-board',this)">📊 Live</button>
+    <button class="tb" onclick="swTab('at-roster',this)">👥 Roster</button>
+    <button class="tb" onclick="swTab('at-edit',this)">✏️ Edit Slots</button>
+    <button class="tb" onclick="swTab('at-config',this)">⚙️ Time Slots</button>
+    <button class="tb" onclick="swTab('at-members',this)">👤 Members</button>
+    <button class="tb" onclick="swTab('at-export',this)">📤 Export</button>
+    <button class="tb" onclick="swTab('at-adminpin',this)">🔑 Admin PIN</button>
+  </div>
+  <div id="at-board" class="atab active">
+    <div class="prog-row" id="adm-prog-row"></div>
+    <div class="sched-outer" id="adm-sched"></div>
+    <div class="ticker"><div class="ld"></div><span>Firebase Realtime · <span id="adm-last">—</span></span></div>
+  </div>
+  <div id="at-roster" class="atab">
+    <div class="panel"><div class="ph"><h3>Team Roster</h3><span class="badge b-m" id="roster-badge">—</span></div><div id="roster-list"></div></div>
+  </div>
+  <div id="at-edit" class="atab">
+    <div class="panel"><div class="ph"><h3>Edit Member Schedule</h3><span style="font-size:11px;color:var(--muted);">Override any agent's slot</span></div>
+    <div style="padding:1.1rem;">
+      <div class="field" style="max-width:220px;"><label>Select member</label><select id="edit-sel" onchange="renderAdminEdit()"><option value="">— choose —</option></select></div>
+      <div id="adm-edit-grid"></div><div id="adm-edit-msg"></div>
+    </div></div>
+  </div>
+  <div id="at-config" class="atab">
+    <div class="panel"><div class="ph"><h3>⚙️ Configure Time Slots</h3><span style="font-size:11px;color:var(--muted);">Syncs live to all users</span></div>
+    <div style="padding:1.1rem;">
+      <div class="alert al-y" style="margin-bottom:1rem;">⚠️ Changes sync to all members instantly via Firebase.</div>
+      <table class="scfg" id="slot-tbl"></table>
+      <div class="actions">
+        <button class="btn btn-y" onclick="saveSlotConfig()">💾 Save Slot Config</button>
+        <button class="btn btn-sm" onclick="addSlotRow()">+ Add Slot</button>
+        <button class="btn btn-sm btn-red" onclick="resetSlots()">↺ Reset Default</button>
+      </div>
+    </div></div>
+    <div class="panel"><div class="ph"><h3>📅 Week Override</h3><span style="font-size:11px;color:var(--muted);">Pin schedule to a specific Monday</span></div>
+    <div style="padding:1.1rem;">
+      <p style="font-size:12px;color:var(--muted);margin-bottom:1rem;line-height:1.7;">By default the schedule auto-advances weekly. Pin it to a specific Monday to freeze the active week.</p>
+      <div style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;">
+        <div class="field" style="margin:0;"><label>Week Start (Monday)</label><input type="date" id="wk-override-inp" style="background:var(--bg);border:1px solid var(--border2);border-radius:var(--r);color:var(--text);font-family:'Barlow',sans-serif;font-size:13px;padding:9px 12px;outline:none;width:200px;"/></div>
+        <button class="btn btn-y" onclick="saveWkOverride()">📌 Pin Week</button>
+        <button class="btn btn-sm btn-red" onclick="clearWkOverride()">✕ Auto Week</button>
+      </div>
+      <div id="wk-override-status" style="margin-top:.8rem;font-size:11px;color:var(--muted);"></div>
+    </div></div>
+  </div>
+  <div id="at-members" class="atab">
+    <div class="panel" style="margin-bottom:1rem;"><div class="ph"><h3>Member PINs</h3></div><table class="ptable" id="pin-table"></table></div>
+    <div class="panel"><div class="ph"><h3>Add / Remove Members</h3></div>
+    <div style="padding:1.1rem;">
+      <div style="display:grid;grid-template-columns:1fr 100px auto;gap:9px;align-items:flex-end;margin-bottom:1rem;">
+        <div class="field" style="margin:0;"><label>Full name</label><input type="text" id="new-name" placeholder="e.g. Karim"/></div>
+        <div class="field" style="margin:0;"><label>PIN (4 digits)</label><input type="text" id="new-pin" placeholder="1234" maxlength="4"/></div>
+        <button class="btn btn-green" onclick="addMember()">+ Add</button>
+      </div>
+      <div id="members-list"></div>
+    </div></div>
+  </div>
+  <div id="at-export" class="atab">
+    <div class="panel"><div class="ph"><h3>Export Schedule</h3></div>
+    <div style="padding:1.3rem;">
+      <p style="font-size:12px;color:var(--muted);margin-bottom:1.2rem;line-height:1.75;">Download the current week's schedule as CSV or Excel (.xlsx).</p>
+      <div class="actions">
+        <button class="btn btn-green" onclick="exportCSV()">⬇️ CSV</button>
+        <button class="btn btn-y" onclick="exportXLSX()">⬇️ Excel (.xlsx)</button>
+        <button class="btn btn-sm" onclick="buildCsvPrev()">🔍 Preview</button>
+      </div>
+      <hr class="dv"/>
+      <pre id="csv-prev" style="font-size:9px;color:var(--muted);background:var(--bg);border:1px solid var(--border);border-radius:var(--r);padding:10px;overflow-x:auto;line-height:1.9;white-space:pre-wrap;"></pre>
+    </div></div>
+  </div>
+  <div id="at-adminpin" class="atab">
+    <div class="panel"><div class="ph"><h3>🔑 Change Admin Password</h3></div>
+    <div style="padding:1.1rem;max-width:360px;">
+      <div class="field"><label>Current Password</label><input type="password" id="adm-cur-pass" placeholder="Current password"/></div>
+      <div class="field"><label>New Password</label><input type="password" id="adm-new-pass" placeholder="New password"/></div>
+      <div class="field"><label>Confirm New Password</label><input type="password" id="adm-conf-pass" placeholder="Confirm"/></div>
+      <div id="adm-pass-msg"></div>
+      <div class="actions"><button class="btn btn-y" onclick="doChangeAdminPass()">🔑 Update Password</button></div>
+    </div></div>
+  </div>
+</div>
+
+<footer class="footer">
+  <div class="footer-logo">DOIN</div>
+  <p id="footer-clock">© 2026 Doin Technology Ltd · TSC ShiftSync Live · Firebase Realtime</p>
+</footer>
+</div><!-- /wrap -->
+
+<script>
+/* ══════════════════════════════════════════════════════════
+   FIREBASE CONFIG
+   ─────────────────────────────────────────────────────────
+   PASTE YOUR FIREBASE CONFIG BELOW.
+   Get it from: Firebase Console → Project Settings → Web App
+   Instructions in README.md
+══════════════════════════════════════════════════════════ */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD0MZNULEYgT6jEq2RB52Lj13TeIrU32IE",
+  authDomain: "doin-tsc-shiftsync.firebaseapp.com",
+  databaseURL: "https://doin-tsc-shiftsync-default-rtdb.firebaseio.com",
+  projectId: "doin-tsc-shiftsync",
+  storageBucket: "doin-tsc-shiftsync.firebasestorage.app",
+  messagingSenderId: "348827331466",
+  appId: "1:348827331466:web:5a38b9a918bcec04527673"
+
+};
+
+/* ══════════════════════════════════════════════════════════
+   DEFAULT CONFIG  (used on first run, then stored in Firebase)
+══════════════════════════════════════════════════════════ */
+const DEFAULT_MEMBERS = ['Turag','Parthib','Talha','Shihab','Israr','Shuvo','Farid'];
+const DEFAULT_PINS    = {Turag:'1111',Parthib:'2222',Talha:'3333',Shihab:'4444',Israr:'5555',Shuvo:'6666',Farid:'7777'};
+const DEFAULT_ADMIN   = 'admin1234';
+const DEFAULT_SLOTS   = [
+  {id:'s0',t:'00:00–06:00',cap:2},
+  {id:'s1',t:'03:00–09:00',cap:1,special:true},
+  {id:'s2',t:'06:00–12:00',cap:2},
+  {id:'s3',t:'09:00–15:00',cap:2,blocked_wd:true},
+  {id:'s4',t:'12:00–18:00',cap:2,blocked_wd:true},
+  {id:'s5',t:'15:00–21:00',cap:2},
+  {id:'s6',t:'18:00–00:00',cap:2},
+  {id:'s7',t:'21:00–03:00',cap:2},
+];
+const SLOT_CLS = ['sl-00','sl-03','sl-06','sl-09','sl-12','sl-15','sl-18','sl-21'];
+
+/* ══ STATE ════════════════════════════════════════════════ */
+let S = {
+  members:     [...DEFAULT_MEMBERS],
+  pins:        {...DEFAULT_PINS},
+  adminPass:   DEFAULT_ADMIN,
+  slots:       DEFAULT_SLOTS.map(s=>({...s})),
+  weekOverride: null,
+  schedule:    {},
+  locked:      {},
+};
+let currentMember=null, boardOff=0, adminOff=0;
+let fbReady=false, db=null;
+
+/* ══ FIREBASE INIT ════════════════════════════════════════ */
+function initFirebase(){
+  try {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    db = firebase.database();
+
+    // Connection status
+    db.ref('.info/connected').on('value', snap => {
+      setSyncStatus(!!snap.val(), snap.val() ? 'Live Sync' : 'Reconnecting…');
+    });
+
+    // Listen to config (members, pins, slots, weekOverride, adminPass)
+    db.ref('cfg').on('value', snap => {
+      const v = snap.val();
+      if(v){
+        if(v.members && v.members.length) S.members = v.members;
+        if(v.pins)        S.pins        = v.pins;
+        if(v.adminPass)   S.adminPass   = v.adminPass;
+        if(v.slots && v.slots.length) S.slots = v.slots;
+        if(v.weekOverride !== undefined) S.weekOverride = v.weekOverride || null;
+      } else {
+        // First run — push defaults to Firebase
+        pushCfg();
+      }
+      lsSave(); refreshVis();
+    });
+
+    // Listen to schedule
+    db.ref('schedule').on('value', snap => {
+      S.schedule = snap.val() || {};
+      lsSave(); refreshVis();
+      const t = new Date().toLocaleTimeString();
+      const pl=document.getElementById('pub-last'); if(pl)pl.textContent=t;
+      const al=document.getElementById('adm-last'); if(al)al.textContent=t;
+    });
+
+    // Listen to locked states
+    db.ref('locked').on('value', snap => {
+      S.locked = snap.val() || {};
+      lsSave(); refreshVis();
+    });
+
+    fbReady = true;
+    showToast('🔥 Connected to Firebase — real-time sync active','t-g');
+  } catch(e) {
+    console.error('Firebase init error:', e);
+    setSyncStatus(false, 'Offline');
+    showToast('⚠️ Firebase not configured — running in local mode','t-y');
+  }
+  document.getElementById('loading-overlay').style.display='none';
+}
+
+/* ══ FIREBASE WRITE HELPERS ══════════════════════════════ */
+function fbSet(path, val){
+  if(fbReady && db){ db.ref(path).set(val).catch(e=>console.warn('FB write:',e)); }
+  lsSave();
+}
+function fbUpdate(path, updates){
+  if(fbReady && db){ db.ref(path).update(updates).catch(e=>console.warn('FB update:',e)); }
+  lsSave();
+}
+function fbRemove(path){
+  if(fbReady && db){ db.ref(path).remove().catch(()=>{}); }
+  lsSave();
+}
+function pushCfg(){
+  const cfg = {members:S.members, pins:S.pins, adminPass:S.adminPass, slots:S.slots, weekOverride:S.weekOverride||null};
+  fbSet('cfg', cfg);
+}
+function saveDayData(member, dayKey, data, off=0){
+  const wk = wkKey(off);
+  fbUpdate('schedule/'+wk+'/'+member+'/days/'+dayKey, data);
+}
+
+/* ══ LOCAL STORAGE FALLBACK ══════════════════════════════ */
+const LS_KEY = 'doin_tsc_v7';
+function lsSave(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); }catch(e){} }
+function lsLoad(){
+  try{
+    const r=localStorage.getItem(LS_KEY);
+    if(r){ const p=JSON.parse(r); S={...S,...p}; if(!S.adminPass)S.adminPass=DEFAULT_ADMIN; if(!S.slots||!S.slots.length)S.slots=DEFAULT_SLOTS.map(s=>({...s})); }
+  }catch(e){}
+}
+
+/* ══ BROADCAST (same-device multi-tab) ═══════════════════ */
+let _bc; try{ _bc=new BroadcastChannel('doin_tsc_v7'); _bc.onmessage=e=>{ if(e.data?.t==='u'){ S={...S,...e.data.s}; refreshVis(); }}; }catch(e){}
+function bcPost(){ try{_bc?.postMessage({t:'u',s:S});}catch(e){} }
+
+function setSyncStatus(on, txt){
+  const pill=document.getElementById('sync-pill'), stxt=document.getElementById('sync-txt');
+  if(pill) pill.className='sync-pill '+(on?'live':'offline');
+  if(stxt) stxt.textContent=txt||'';
+}
+
+function refreshVis(){
+  const av=id=>document.getElementById(id)?.classList.contains('active');
+  if(av('v-board')){ renderSched('pub-sched',boardOff); renderProg('board-prog',boardOff); }
+  if(av('v-admin-dash')){ renderAdminDash(); }
+  if(av('v-member-dash')&&currentMember){ renderMemberDash(); }
+  if(av('v-landing')){ renderLandingProg(); renderCredGrid(); }
+  if(av('v-admin-dash')&&document.getElementById('at-config')?.classList.contains('active')){ renderSlotCfgTbl(); }
+  updateWkoStatus();
+  populateMemberSel();
+}
+
+/* ══ DATE / WEEK HELPERS ══════════════════════════════════ */
+const DAY_MON=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const DISP_ORDER=[4,5,6,0,1,2,3];
+const DISP_FULL=['FRIDAY','SATURDAY','SUNDAY','MONDAY','TUESDAY','WEDNESDAY','THURSDAY'];
+const DISP_SHORT=['Fri','Sat','Sun','Mon','Tue','Wed','Thu'];
+const MON_LONG=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const MON_SHORT=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+
+function baseMon(){
+  if(S.weekOverride){ const d=new Date(S.weekOverride); d.setHours(0,0,0,0); return d; }
+  const t=new Date(),dow=t.getDay(),m=new Date(t);
+  m.setDate(t.getDate()-(dow===0?6:dow-1)); m.setHours(0,0,0,0); return m;
+}
+function wkDates(off=0){
+  const b=baseMon(),s=new Date(b); s.setDate(b.getDate()+off*7);
+  return Array.from({length:7},(_,i)=>{ const d=new Date(s); d.setDate(s.getDate()+i); return d; });
+}
+function wkKey(off=0){ const d=wkDates(off)[0]; return 'w'+d.getFullYear()+'_'+(d.getMonth()+1)+'_'+d.getDate(); }
+function fd(d){ return d.getDate()+' '+MON_SHORT[d.getMonth()]+'-'+d.getFullYear(); }
+function fds(d){ return d.getDate()+' '+MON_SHORT[d.getMonth()]; }
+function fdt(d){ const dn=['Sun','Mon','Tue','Wed','Thu','Fri','Sat']; return dn[d.getDay()]+' '+d.getDate()+' '+MON_SHORT[d.getMonth()]+' '+d.getFullYear(); }
+function fmtWk(off=0){ const dd=wkDates(off); return MON_LONG[dd[0].getMonth()]+' '+dd[0].getFullYear(); }
+function fmtRange(off=0){ const dd=wkDates(off); return fds(dd[0])+' – '+fd(dd[6]); }
+function isToday(d){ const t=new Date(); return d.getDate()===t.getDate()&&d.getMonth()===t.getMonth()&&d.getFullYear()===t.getFullYear(); }
+function isBlocked(slotT,dayIdx){ return dayIdx<5&&S.slots.find(s=>s.t===slotT)?.blocked_wd; }
+function slotObj(t){ return S.slots.find(s=>s.t===t); }
+function slotCls(t){ const i=S.slots.findIndex(s=>s.t===t); return SLOT_CLS[i%SLOT_CLS.length]||'sl-00'; }
+
+/* ══ DATA ACCESSORS ══════════════════════════════════════ */
+function gdd(m,d,off=0){ return S.schedule[wkKey(off)]?.[m]?.days?.[d]||{slot:'',off:false}; }
+function sdd(m,d,p,off=0){
+  const wk=wkKey(off);
+  if(!S.schedule[wk]) S.schedule[wk]={};
+  if(!S.schedule[wk][m]) S.schedule[wk][m]={days:{}};
+  if(!S.schedule[wk][m].days) S.schedule[wk][m].days={};
+  S.schedule[wk][m].days[d]={...(S.schedule[wk][m].days[d]||{}),...p};
+  saveDayData(m,d,S.schedule[wk][m].days[d],off);
+  lsSave(); bcPost();
+}
+function isLk(m,off=0){ return !!(S.locked[wkKey(off)]?.[m]); }
+function setLk(m,v,off=0){
+  const wk=wkKey(off);
+  if(!S.locked[wk]) S.locked[wk]={};
+  S.locked[wk][m]=v;
+  fbSet('locked/'+wk+'/'+m,v); lsSave(); bcPost();
+}
+function countOff(m,off=0){ return DAY_MON.filter(d=>gdd(m,d,off).off).length; }
+function teamOff(d,off=0){ return S.members.filter(m=>gdd(m,d,off).off).length; }
+function slotCnt(d,t,off=0){ return S.members.filter(m=>{ const dd=gdd(m,d,off); return !dd.off&&dd.slot===t; }).length; }
+function hasData(m,off=0){ const wk=wkKey(off); return !!(S.schedule[wk]?.[m]?.days&&Object.keys(S.schedule[wk][m].days).length>0); }
+function dayCompl(dk,di,off=0){ const act=S.members.filter(m=>!gdd(m,dk,off).off); return {filled:act.filter(m=>gdd(m,dk,off).slot!=='').length,total:act.length}; }
+
+/* ══ NAVIGATION ══════════════════════════════════════════ */
+function showView(id){ document.querySelectorAll('.view').forEach(v=>v.classList.remove('active')); document.getElementById(id).classList.add('active'); }
+function setNav(id){ document.querySelectorAll('.nav-btns button').forEach(b=>b.classList.remove('act')); document.getElementById(id)?.classList.add('act'); }
+function gotoHome(){ showView('v-landing'); setNav('nb-home'); renderLandingProg(); renderCredGrid(); }
+function gotoBoard(){
+  showView('v-board'); setNav('nb-board'); boardOff=0;
+  updBoardLbls(); renderSched('pub-sched',boardOff); renderProg('board-prog',boardOff);
+  document.getElementById('pub-last').textContent=new Date().toLocaleTimeString();
+}
+function boardWeek(d){ boardOff+=d; updBoardLbls(); renderSched('pub-sched',boardOff); renderProg('board-prog',boardOff); }
+function updBoardLbls(){
+  document.getElementById('board-wk-lbl').textContent=fmtRange(boardOff);
+  document.getElementById('board-lbl').textContent=fmtWk(boardOff)+' — Time Span Starts 9:00 A.M. · '+new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+}
+function goMemberLogin(){ showView('v-member-login'); setNav('nb-member'); populateMemberSel(); }
+function goAdminLogin(){ showView('v-admin-login'); setNav('nb-admin'); }
+
+/* Auto-refresh displays every 15s */
+setInterval(()=>{
+  const now=new Date();
+  const fc=document.getElementById('footer-clock');
+  if(fc) fc.textContent='© 2026 Doin Technology Ltd · TSC ShiftSync Live · '+now.toLocaleString('en-GB');
+  if(document.getElementById('v-board')?.classList.contains('active')){
+    renderSched('pub-sched',boardOff); renderProg('board-prog',boardOff); updBoardLbls();
+    document.getElementById('pub-last').textContent=now.toLocaleTimeString();
+  }
+  if(document.getElementById('v-admin-dash')?.classList.contains('active')){
+    renderSched('adm-sched',adminOff); renderProg('adm-prog-row',adminOff);
+    document.getElementById('adm-last').textContent=now.toLocaleTimeString();
+  }
+},15000);
+
+/* ══ PROGRESS BARS ═══════════════════════════════════════ */
+function renderProg(cid,off=0){
+  const el=document.getElementById(cid); if(!el)return;
+  let h='';
+  DISP_ORDER.forEach((di,ci)=>{
+    const dk=DAY_MON[di],{filled,total}=dayCompl(dk,di,off);
+    const pct=total>0?Math.round((filled/total)*100):0;
+    const cls=pct===100?'complete':pct>0?'partial':'empty';
+    h+=`<div class="prog-day"><div class="prog-day-name">${DISP_SHORT[ci]}</div><div class="prog-bar"><div class="prog-fill ${cls}" style="width:${pct}%;"></div></div><div class="prog-pct">${filled}/${total}</div></div>`;
+  });
+  el.innerHTML=h;
+}
+function renderLandingProg(){
+  const el=document.getElementById('landing-prog'); if(!el)return;
+  let h='<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;">';
+  DISP_ORDER.forEach((di,ci)=>{
+    const dk=DAY_MON[di],{filled,total}=dayCompl(dk,di,0);
+    const pct=total>0?Math.round((filled/total)*100):0;
+    const cls=pct===100?'complete':pct>0?'partial':'empty';
+    h+=`<div class="prog-day"><div class="prog-day-name">${DISP_SHORT[ci]}</div>
+      <div style="font-size:16px;font-family:'Barlow Condensed',sans-serif;font-weight:900;color:${pct===100?'var(--y)':pct>0?'#e07020':'var(--muted)'};">${pct}%</div>
+      <div class="prog-bar" style="margin-top:4px;"><div class="prog-fill ${cls}" style="width:${pct}%;"></div></div>
+      <div class="prog-pct">${filled}/${total} slots</div></div>`;
+  });
+  h+='</div>'; el.innerHTML=h;
+}
+
+/* ══ CREDENTIALS GRID ════════════════════════════════════ */
+function renderCredGrid(){
+  const el=document.getElementById('cred-grid'); if(!el)return;
+  const all=[{name:'Admin',pin:S.adminPass,isAdmin:true},...S.members.map((m,i)=>({name:m,pin:S.pins[m]||'—',isAdmin:false,idx:i}))];
+  el.innerHTML=all.map((u,i)=>`
+    <div onclick="copyToClip('${u.name} / ${u.pin}')" title="Click to copy"
+      style="padding:10px 13px;border-right:${(i+1)%4===0?'none':'1px solid var(--border)'};border-bottom:1px solid var(--border);cursor:pointer;transition:background .14s;"
+      onmouseover="this.style.background='var(--s2)'" onmouseout="this.style.background=''">
+      <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:12px;color:#fff;text-transform:uppercase;margin-bottom:3px;">${u.isAdmin?'👑 Admin':u.name}</div>
+      <div style="font-size:10px;color:var(--muted);margin-bottom:2px;">${u.isAdmin?'Password':'PIN'}</div>
+      <div class="pin-d" style="font-size:13px;">${u.pin}</div>
+    </div>`).join('');
+}
+function copyToClip(t){ navigator.clipboard?.writeText(t).then(()=>showToast('📋 Copied: '+t,'t-y')); }
+
+/* ══ SCHEDULE TABLE ══════════════════════════════════════ */
+function renderSched(cid,off=0){
+  const el=document.getElementById(cid); if(!el)return;
+  const dates=wkDates(off),now=new Date();
+  const nowStr=now.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  let h=`<table class="st"><tbody>
+    <tr class="tr-title"><td colspan="8">${fmtWk(off)} — ${fmtRange(off)}</td></tr>
+    <tr class="tr-sub"><td colspan="8">Time Span Starts 9:00 A.M. · Updated: ${now.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',year:'numeric'})} ${nowStr}</td></tr>
+  </tbody><thead><tr><th class="th-name">TSC SUPPORT</th>`;
+  DISP_ORDER.forEach((di,ci)=>{ const dt=dates[di]; h+=`<th${isToday(dt)?' class="th-today"':''}>${DISP_FULL[ci]}</th>`; });
+  h+=`</tr></thead><tbody><tr class="tr-date"><td class="td-namelbl">Date &amp; Day</td>`;
+  DISP_ORDER.forEach((di)=>{ const dt=dates[di]; h+=`<td${isToday(dt)?' class="td-today"':''}>${fdt(dt)}</td>`; });
+  h+=`</tr>`;
+  S.members.forEach(m=>{
+    h+=`<tr><td class="td-name">${m}</td>`;
+    DISP_ORDER.forEach((dayIdx)=>{
+      const dk=DAY_MON[dayIdx],dd=gdd(m,dk,off),dt=dates[dayIdx],tc=isToday(dt)?' td-today-col':'';
+      if(dd.off){
+        h+=`<td class="${tc}"><div class="c-off"><span class="off-lbl">OFF DAY</span></div></td>`;
+      } else if(dd.slot){
+        const cls=slotCls(dd.slot);
+        const others=S.members.filter(m2=>m2!==m&&!gdd(m2,dk,off).off&&gdd(m2,dk,off).slot===dd.slot);
+        h+=`<td class="${tc}"><div class="c-slot ${cls}"><div class="cs-time">${dd.slot}</div>${others.length?`<div class="cs-who">+${others.map(x=>x.slice(0,4)).join(', ')}</div>`:''}</div></td>`;
+      } else {
+        h+=`<td class="${tc}"><div class="c-pending"><span class="pd-lbl">—</span></div></td>`;
+      }
+    });
+    h+=`</tr>`;
+  });
+  h+=`</tbody></table>`; el.innerHTML=h;
+}
+
+/* ══ MEMBER AUTH ═════════════════════════════════════════ */
+function populateMemberSel(){
+  const sel=document.getElementById('ml-name'); if(!sel)return;
+  const cur=sel.value;
+  sel.innerHTML='<option value="">— select name —</option>';
+  S.members.forEach(m=>{ const o=document.createElement('option'); o.value=m; o.textContent=m; sel.appendChild(o); });
+  if(cur) sel.value=cur;
+}
+function doMemberLogin(){
+  const name=document.getElementById('ml-name').value, pin=document.getElementById('ml-pin').value.trim(), msg=document.getElementById('ml-msg');
+  if(!name){ showMsg(msg,'r','Please select your name.'); return; }
+  if(!pin){ showMsg(msg,'r','Please enter your PIN.'); return; }
+  if(S.pins[name]!==pin){ showMsg(msg,'r','Incorrect PIN. Please try again.'); return; }
+  currentMember=name; document.getElementById('ml-pin').value=''; msg.innerHTML='';
+  showView('v-member-dash'); setNav('nb-member'); renderMemberDash();
+}
+function doMemberLogout(){ currentMember=null; gotoHome(); }
+
+/* ══ CHANGE PIN ══════════════════════════════════════════ */
+function doChangePIN(){
+  const cur=document.getElementById('pin-current').value.trim();
+  const nw=document.getElementById('pin-new').value.trim();
+  const conf=document.getElementById('pin-confirm').value.trim();
+  const msg=document.getElementById('pin-msg');
+  if(S.pins[currentMember]!==cur){ showMsg(msg,'r','Current PIN is incorrect.'); return; }
+  if(nw.length!==4||!/^\d+$/.test(nw)){ showMsg(msg,'r','New PIN must be exactly 4 digits.'); return; }
+  if(nw!==conf){ showMsg(msg,'r','New PINs do not match.'); return; }
+  S.pins[currentMember]=nw; pushCfg();
+  document.getElementById('pin-current').value=''; document.getElementById('pin-new').value=''; document.getElementById('pin-confirm').value='';
+  showMsg(msg,'g','✅ PIN updated!'); showToast('🔑 PIN updated successfully','t-g');
+}
+
+/* ══ MEMBER DASHBOARD ════════════════════════════════════ */
+function renderMemberDash(){
+  const lk=isLk(currentMember), dates=wkDates(0);
+  document.getElementById('m-greet').textContent=currentMember;
+  document.getElementById('m-week-lbl').textContent='Week of '+fmtRange(0)+' · '+new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  document.getElementById('m-locked-bar').style.display=lk?'flex':'none';
+  document.getElementById('m-save-btn').style.display=lk?'none':'inline-flex';
+  document.getElementById('m-edit-btn').style.display=lk?'inline-flex':'none';
+  document.getElementById('m-msg').innerHTML='';
+  renderWeekGrid(lk,dates); updateBadges(); renderSched('m-mini-sched',0); renderProg('m-prog-row',0);
+}
+function updateBadges(){
+  const offC=countOff(currentMember);
+  const eo=document.getElementById('m-offbadge'); eo.textContent=offC+'/2 off days'; eo.className='badge '+(offC===2?'b-g':offC>2?'b-r':'b-y');
+  const sp=S.slots.find(s=>s.special||s.cap===1);
+  const hasSp=sp&&DAY_MON.some(d=>{ const dd=gdd(currentMember,d); return !dd.off&&dd.slot===sp.t; });
+  const e9=document.getElementById('m-0309badge'); e9.textContent='⭐ '+(sp?.t||'Special')+': '+(hasSp?'✓ set':'not set'); e9.className='badge '+(hasSp?'b-g':'b-o');
+  let f=0,t=0; DAY_MON.forEach((d,di)=>{ const c=dayCompl(d,di,0); f+=c.filled; t+=c.total; });
+  const pct=t>0?Math.round((f/t)*100):0;
+  const ec=document.getElementById('m-completebadge'); ec.textContent='Schedule: '+pct+'%'; ec.className='badge '+(pct===100?'b-g':pct>50?'b-y':'b-o');
+}
+function renderWeekGrid(lk,dates){
+  const grid=document.getElementById('m-day-grid'); grid.innerHTML='';
+  DISP_ORDER.forEach((dayIdx,ci)=>{
+    const dk=DAY_MON[dayIdx],dt=dates[dayIdx],dd=gdd(currentMember,dk),tod=isToday(dt);
+    const col=document.createElement('div');
+    col.className='dc'+(dd.off?' dc-off':'')+(tod?' dc-today':''); col.id='dc-'+dk;
+    let body=`<div class="dc-head"><div class="dch-day">${DISP_SHORT[ci]}</div><div class="dch-date">${fdt(dt)}</div>${tod?'<div class="dch-today">Today</div>':''}</div>`;
+    body+=`<div class="dc-body"><button class="off-tog${dd.off?' is-off':''}" id="offtog-${dk}" onclick="toggleOff('${dk}')" ${lk?'disabled':''}>${dd.off?'★ OFF DAY':'Mark OFF'}</button>`;
+    if(!dd.off){
+      let opts='<option value="">— choose slot —</option>';
+      S.slots.forEach(s=>{
+        const blk=isBlocked(s.t,dayIdx);
+        if(blk){ opts+=`<option value="${s.t}" disabled style="color:#333;">${s.t} [in-house]</option>`; return; }
+        const cnt=slotCnt(dk,s.t), mySlt=dd.slot===s.t, isSingle=s.cap===1;
+        if(isSingle){
+          const taken=S.members.filter(m=>m!==currentMember&&!gdd(m,dk).off&&gdd(m,dk).slot===s.t).length>0;
+          if(taken&&!mySlt) opts+=`<option value="${s.t}" disabled style="color:#555;">${s.t} ⭐ [taken]</option>`;
+          else opts+=`<option value="${s.t}" ${mySlt?'selected':''}>${s.t} ⭐ (1 only)</option>`;
+        } else {
+          if(cnt>=s.cap&&!mySlt) opts+=`<option value="${s.t}" disabled style="color:#555;">${s.t} [full ${cnt}/${s.cap}]</option>`;
+          else opts+=`<option value="${s.t}" ${mySlt?'selected':''}>${s.t} (${cnt}/${s.cap})</option>`;
+        }
+      });
+      body+=`<select class="slot-sel" id="slotsel-${dk}" ${lk?'disabled':''} onchange="onSlotChange('${dk}',${dayIdx},this.value)">${opts}</select>`;
+      if(dd.slot){
+        const so=slotObj(dd.slot), isSingle=so?.cap===1, cnt=slotCnt(dk,dd.slot), cap=so?.cap||2;
+        let dots=''; for(let i=0;i<cap;i++) dots+=`<div class="cap-dot ${i<cnt?'filled'+(isSingle?' s1':''):''}"></div>`;
+        body+=`<div class="cap-bar">${dots}</div>`;
+      }
+    }
+    body+='</div>'; col.innerHTML=body; grid.appendChild(col);
+  });
+}
+function onSlotChange(dk,dayIdx,val){ sdd(currentMember,dk,{slot:val}); renderWeekGrid(false,wkDates(0)); updateBadges(); renderProg('m-prog-row',0); renderSched('m-mini-sched',0); }
+function toggleOff(dk){
+  const dd=gdd(currentMember,dk), cur=dd.off||false;
+  if(!cur&&countOff(currentMember)>=2){ showToast('⚠ Already 2 off days this week','t-r'); return; }
+  if(!cur&&teamOff(dk)>=2){ showToast('⚠ 2 members already off this day','t-r'); return; }
+  sdd(currentMember,dk,{off:!cur,slot:cur?dd.slot:''});
+  renderWeekGrid(false,wkDates(0)); updateBadges(); renderProg('m-prog-row',0); renderSched('m-mini-sched',0);
+}
+function doSaveMember(){
+  if(countOff(currentMember)!==2){ showMsg(document.getElementById('m-msg'),'r','Please mark exactly 2 off days before saving.'); return; }
+  const unset=DAY_MON.filter(d=>!gdd(currentMember,d).off&&!gdd(currentMember,d).slot);
+  if(unset.length){ showMsg(document.getElementById('m-msg'),'r','Please set a slot for all working days: '+unset.join(', ')); return; }
+  setLk(currentMember,true); showToast('✅ Schedule saved & locked','t-g'); renderMemberDash();
+}
+function doUnlockMember(){ setLk(currentMember,false); showToast('✏️ Unlocked — you can edit now','t-y'); renderMemberDash(); }
+
+/* ══ ADMIN AUTH ══════════════════════════════════════════ */
+function doAdminLogin(){
+  const pass=document.getElementById('al-pass').value, msg=document.getElementById('al-msg');
+  if(pass!==S.adminPass){ showMsg(msg,'r','Incorrect password.'); return; }
+  document.getElementById('al-pass').value=''; msg.innerHTML=''; adminOff=0;
+  showView('v-admin-dash'); setNav('nb-admin');
+  renderAdminDash(); renderSlotCfgTbl(); updateWkoStatus();
+  const inp=document.getElementById('wk-override-inp'); if(inp) inp.value=S.weekOverride||'';
+}
+function doAdminLogout(){ gotoHome(); }
+function doChangeAdminPass(){
+  const cur=document.getElementById('adm-cur-pass').value;
+  const nw=document.getElementById('adm-new-pass').value.trim();
+  const conf=document.getElementById('adm-conf-pass').value.trim();
+  const msg=document.getElementById('adm-pass-msg');
+  if(S.adminPass!==cur){ showMsg(msg,'r','Current password is incorrect.'); return; }
+  if(!nw||nw.length<4){ showMsg(msg,'r','New password must be at least 4 characters.'); return; }
+  if(nw!==conf){ showMsg(msg,'r','New passwords do not match.'); return; }
+  S.adminPass=nw; pushCfg();
+  document.getElementById('adm-cur-pass').value=''; document.getElementById('adm-new-pass').value=''; document.getElementById('adm-conf-pass').value='';
+  showMsg(msg,'g','✅ Admin password updated!'); showToast('🔑 Password updated','t-g');
+}
+
+/* ══ ADMIN DASHBOARD ══════════════════════════════════════ */
+function swTab(id,el){
+  document.querySelectorAll('.atab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.tb').forEach(t=>t.classList.remove('act'));
+  document.getElementById(id).classList.add('active'); el.classList.add('act');
+  if(id==='at-board'){ renderSched('adm-sched',adminOff); renderProg('adm-prog-row',adminOff); }
+  if(id==='at-edit'){ renderEditSel(); }
+  if(id==='at-roster'){ renderRoster(); }
+  if(id==='at-members'){ renderMembersTab(); }
+  if(id==='at-config'){ renderSlotCfgTbl(); updateWkoStatus(); }
+}
+function adminWeek(d){ adminOff+=d; document.getElementById('adm-wk-lbl').textContent=fmtRange(adminOff); renderAdminDash(); }
+function renderAdminDash(){
+  const sub=S.members.filter(m=>hasData(m,adminOff)).length;
+  const allF=DAY_MON.every((d,di)=>{ const c=dayCompl(d,di,adminOff); return c.total===0||c.filled===c.total; });
+  const sp=S.slots.find(s=>s.special||s.cap===1);
+  const hasSp=sp&&DAY_MON.some(d=>S.members.some(m=>{ const dd=gdd(m,d,adminOff); return !dd.off&&dd.slot===sp.t; }));
+  document.getElementById('admin-stats').innerHTML=`
+    <div class="asc"><div class="sv">${sub}/${S.members.length}</div><div class="sl">Members submitted</div></div>
+    <div class="asc"><div class="sv" style="color:${hasSp?'#3dc83d':'#e07020'}">${hasSp?'✓':'⚠'}</div><div class="sl">${sp?.t||'Special slot'} covered</div></div>
+    <div class="asc"><div class="sv" style="color:${allF?'#3dc83d':'#e07020'}">${allF?'100%':'Partial'}</div><div class="sl">Schedule completion</div></div>`;
+  document.getElementById('adm-week-lbl').textContent='Week: '+fmtRange(adminOff)+' · '+new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  document.getElementById('adm-wk-lbl').textContent=fmtRange(adminOff);
+  renderSched('adm-sched',adminOff); renderProg('adm-prog-row',adminOff);
+  document.getElementById('adm-last').textContent=new Date().toLocaleTimeString();
+  renderRoster();
+}
+function renderRoster(){
+  const list=document.getElementById('roster-list'); if(!list)return; list.innerHTML='';
+  const sub=S.members.filter(m=>hasData(m,adminOff)).length;
+  const badge=document.getElementById('roster-badge'); if(badge) badge.textContent=sub+' / '+S.members.length+' submitted';
+  S.members.forEach((m,i)=>{
+    const lk=isLk(m,adminOff);
+    const offDays=DAY_MON.filter(d=>gdd(m,d,adminOff).off);
+    const slots=DAY_MON.filter(d=>!gdd(m,d,adminOff).off&&gdd(m,d,adminOff).slot);
+    const row=document.createElement('div'); row.className='mrow';
+    row.innerHTML=`<div class="av av${i%7}">${m.slice(0,2).toUpperCase()}</div>
+      <div class="minfo"><div class="mname">${m}</div>
+        <div class="mdetail">${hasData(m,adminOff)?'Off: '+(offDays.join(', ')||'—')+' · '+slots.length+' shift(s)':'Not submitted yet'}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+        ${hasData(m,adminOff)?'<span class="badge b-g">✓ Saved</span>':'<span class="badge b-y">⏳ Pending</span>'}
+        ${lk?'<span class="badge b-m">🔒</span>':''}
+        ${lk?`<button class="btn btn-sm" style="border-color:var(--yb);color:var(--y);" onclick="adminUnlock('${m}')">Unlock</button>`:''}
+        <button class="btn btn-sm btn-red" onclick="adminClear('${m}')">Clear</button>
+      </div>`;
+    list.appendChild(row);
+  });
+}
+function adminUnlock(m){ setLk(m,false,adminOff); showToast('🔓 '+m+' unlocked','t-y'); renderRoster(); }
+function adminClear(m){
+  if(!confirm('Clear all data for '+m+' this week?')) return;
+  const wk=wkKey(adminOff);
+  if(S.schedule[wk]) delete S.schedule[wk][m];
+  if(S.locked[wk]) delete S.locked[wk][m];
+  fbRemove('schedule/'+wk+'/'+m); fbRemove('locked/'+wk+'/'+m);
+  lsSave(); bcPost(); showToast('🗑 '+m+' cleared','t-r'); renderAdminDash();
+}
+function renderEditSel(){
+  const sel=document.getElementById('edit-sel'); if(!sel)return;
+  sel.innerHTML='<option value="">— choose —</option>';
+  S.members.forEach(m=>{ const o=document.createElement('option'); o.value=m; o.textContent=m; sel.appendChild(o); });
+}
+function renderAdminEdit(){
+  const member=document.getElementById('edit-sel').value;
+  const grid=document.getElementById('adm-edit-grid'), msg=document.getElementById('adm-edit-msg');
+  msg.innerHTML=''; if(!member){ grid.innerHTML=''; return; }
+  const dates=wkDates(adminOff), lk=isLk(member,adminOff);
+  let h=`<div style="margin:.6rem 0;font-size:12px;color:var(--muted);">Editing: <strong style="color:#fff;">${member}</strong>${lk?' <span class="badge b-m">🔒</span>':''}</div>`;
+  h+=`<div style="display:grid;grid-template-columns:repeat(7,1fr);gap:6px;">`;
+  DISP_ORDER.forEach((dayIdx,ci)=>{
+    const dk=DAY_MON[dayIdx], dt=dates[dayIdx], dd=gdd(member,dk,adminOff);
+    h+=`<div style="border:1px solid ${dd.off?'var(--yb)':'var(--border)'};border-radius:var(--r);overflow:hidden;">
+      <div style="padding:5px;background:var(--s2);text-align:center;border-bottom:1px solid var(--border);">
+        <div style="font-family:'Barlow Condensed',sans-serif;font-weight:800;font-size:11px;color:#fff;text-transform:uppercase;">${DISP_SHORT[ci]}</div>
+        <div style="font-size:9px;color:var(--muted);">${fdt(dt)}</div>
+      </div>
+      <div style="padding:5px;">
+        <button class="off-tog${dd.off?' is-off':''}" style="font-size:9px;padding:4px 2px;width:100%;margin-bottom:4px;" onclick="admTglOff('${member}','${dk}',${dayIdx})">${dd.off?'★ OFF':'Mark OFF'}</button>
+        <select class="slot-sel" ${dd.off?'disabled':''} onchange="admSetSlot('${member}','${dk}',this.value)" style="font-size:9px;padding:5px 3px;">
+          <option value="">— slot —</option>
+          ${S.slots.map(s=>`<option value="${s.t}" ${dd.slot===s.t?'selected':''}>${s.t}${s.special||s.cap===1?' ⭐':''}</option>`).join('')}
+        </select>
+      </div></div>`;
+  });
+  h+=`</div><div class="actions" style="margin-top:.8rem;">
+    <button class="btn btn-y" onclick="admSave('${member}')">💾 Save for ${member}</button>
+    <button class="btn btn-red btn-sm" onclick="adminClear('${member}')">🗑 Clear</button>
+  </div>`;
+  grid.innerHTML=h;
+}
+function admTglOff(member,dk,dayIdx){
+  const dd=gdd(member,dk,adminOff), cur=dd.off||false;
+  if(!cur&&teamOff(dk,adminOff)>=2){ showMsg(document.getElementById('adm-edit-msg'),'r','2 members already off this day.'); return; }
+  sdd(member,dk,{off:!cur,slot:cur?dd.slot:''},adminOff);
+  renderAdminEdit(); renderSched('adm-sched',adminOff); renderProg('adm-prog-row',adminOff);
+}
+function admSetSlot(member,dk,val){ sdd(member,dk,{slot:val},adminOff); renderSched('adm-sched',adminOff); renderProg('adm-prog-row',adminOff); }
+function admSave(member){ showMsg(document.getElementById('adm-edit-msg'),'g','✅ Saved for '+member+'!'); showToast('💾 Saved for '+member,'t-g'); renderRoster(); renderAdminDash(); }
+
+/* ══ SLOT CONFIG ═════════════════════════════════════════ */
+function renderSlotCfgTbl(){
+  const tbl=document.getElementById('slot-tbl'); if(!tbl)return;
+  tbl.innerHTML=`<tr><th>Time Label</th><th>Capacity</th><th>Special ⭐ (1-person)</th><th>Blocked Mon-Fri</th><th></th></tr>`;
+  S.slots.forEach((s,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`
+      <td><input type="text" id="st_${i}" value="${s.t}" style="min-width:120px;"/></td>
+      <td><input type="number" id="sc_${i}" value="${s.cap}" min="1" max="10" style="width:55px;background:var(--bg);border:1px solid var(--border2);border-radius:5px;color:var(--text);font-family:'Barlow',sans-serif;font-size:12px;padding:5px 8px;outline:none;"/></td>
+      <td style="text-align:center;"><input type="checkbox" id="ss_${i}" ${s.special||s.cap===1?'checked':''}/></td>
+      <td style="text-align:center;"><input type="checkbox" id="sb_${i}" ${s.blocked_wd?'checked':''}/></td>
+      <td><button class="btn btn-sm btn-red" onclick="rmSlot(${i})">✕</button></td>`;
+    tbl.appendChild(tr);
+  });
+}
+function addSlotRow(){ S.slots.push({id:'s'+S.slots.length,t:'HH:MM–HH:MM',cap:2,blocked_wd:false}); renderSlotCfgTbl(); }
+function rmSlot(i){ S.slots.splice(i,1); renderSlotCfgTbl(); }
+function saveSlotConfig(){
+  const ns=[];
+  S.slots.forEach((_,i)=>{
+    const t=document.getElementById('st_'+i)?.value?.trim(), cap=parseInt(document.getElementById('sc_'+i)?.value)||2;
+    const special=document.getElementById('ss_'+i)?.checked||false, blocked=document.getElementById('sb_'+i)?.checked||false;
+    if(t) ns.push({id:'s'+i,t,cap,special,blocked_wd:blocked});
+  });
+  S.slots=ns; pushCfg(); renderSlotCfgTbl(); renderAdminDash();
+  showToast('⚙️ Slot config saved — synced via Firebase','t-y');
+}
+function resetSlots(){ if(!confirm('Reset all time slots to default?'))return; S.slots=DEFAULT_SLOTS.map(s=>({...s})); pushCfg(); renderSlotCfgTbl(); renderAdminDash(); showToast('↺ Slots reset to default','t-y'); }
+
+/* ══ WEEK OVERRIDE ═══════════════════════════════════════ */
+function saveWkOverride(){
+  const val=document.getElementById('wk-override-inp').value;
+  if(!val){ showToast('⚠ Select a date','t-r'); return; }
+  const d=new Date(val); if(d.getDay()!==1){ showToast('⚠ Must be a Monday','t-r'); return; }
+  S.weekOverride=val; pushCfg(); updateWkoStatus(); renderAdminDash();
+  showToast('📌 Week pinned to '+val+' — synced to all devices','t-y');
+}
+function clearWkOverride(){ S.weekOverride=null; document.getElementById('wk-override-inp').value=''; pushCfg(); updateWkoStatus(); renderAdminDash(); showToast('🔄 Auto week restored','t-g'); }
+function updateWkoStatus(){
+  const el=document.getElementById('wk-override-status'); if(!el)return;
+  el.textContent=S.weekOverride?'📌 Pinned to week starting: '+S.weekOverride+' ('+fmtRange(0)+')':'🔄 Auto-advancing with current calendar week. Now: '+fmtRange(0);
+}
+
+/* ══ MEMBERS TAB ══════════════════════════════════════════ */
+function renderMembersTab(){
+  const tbl=document.getElementById('pin-table'); if(!tbl)return;
+  tbl.innerHTML='<tr><th>Name</th><th>PIN</th><th>Status</th></tr>';
+  S.members.forEach(m=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${m}</td><td><span class="pin-d">${S.pins[m]||'—'}</span></td><td>${hasData(m,adminOff)?'<span class="badge b-g">✓ Submitted</span>':'<span class="badge b-m">Pending</span>'}</td>`;
+    tbl.appendChild(tr);
+  });
+  const ml=document.getElementById('members-list'); if(!ml)return; ml.innerHTML='';
+  S.members.forEach((m,i)=>{
+    const row=document.createElement('div'); row.className='mrow';
+    row.innerHTML=`<div class="av av${i%7}">${m.slice(0,2).toUpperCase()}</div>
+      <div class="minfo"><div class="mname">${m}</div><div class="mdetail">PIN: ${S.pins[m]||'—'}</div></div>
+      <button class="btn btn-sm btn-red" onclick="removeMember('${m}')">Remove</button>`;
+    ml.appendChild(row);
+  });
+}
+function addMember(){
+  const name=document.getElementById('new-name').value.trim(), pin=document.getElementById('new-pin').value.trim();
+  if(!name||pin.length!==4||!/^\d+$/.test(pin)){ alert('Enter a valid name and 4-digit PIN.'); return; }
+  if(S.members.includes(name)){ alert(name+' already exists.'); return; }
+  S.members.push(name); S.pins[name]=pin; pushCfg(); populateMemberSel(); renderMembersTab(); renderAdminDash();
+  document.getElementById('new-name').value=''; document.getElementById('new-pin').value='';
+  showToast('✅ '+name+' added','t-g');
+}
+function removeMember(m){
+  if(!confirm('Remove '+m+'?')) return;
+  S.members=S.members.filter(x=>x!==m); delete S.pins[m];
+  Object.keys(S.schedule).forEach(wk=>{ if(S.schedule[wk]){ delete S.schedule[wk][m]; fbRemove('schedule/'+wk+'/'+m); }});
+  pushCfg(); populateMemberSel(); renderMembersTab(); renderAdminDash();
+  showToast('🗑 '+m+' removed','t-r');
+}
+
+/* ══ EXPORT ══════════════════════════════════════════════ */
+function buildRows(off=adminOff){
+  const dates=wkDates(off);
+  const header=['TSC SUPPORT',...DISP_ORDER.map((di,ci)=>DISP_FULL[ci]+' ('+fdt(dates[di])+')')];
+  const dateRow=['Date',...DISP_ORDER.map(di=>fd(dates[di]))];
+  const rows=[header,dateRow];
+  S.members.forEach(m=>{ rows.push([m,...DISP_ORDER.map(dayIdx=>{ const dk=DAY_MON[dayIdx],dd=gdd(m,dk,off); return dd.off?'OFF DAY':dd.slot||'—'; })]); });
+  return rows;
+}
+function buildCsvPrev(){ const rows=buildRows(); const el=document.getElementById('csv-prev'); if(el) el.textContent=rows.slice(0,6).map(r=>r.join(' | ')).join('\n')+(rows.length>6?'\n...':''); }
+function exportCSV(){
+  const rows=buildRows();
+  const csv=rows.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8;'});
+  const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download='doin_tsc_'+wkKey(adminOff)+'.csv'; a.click(); URL.revokeObjectURL(url);
+}
+function exportXLSX(){
+  if(typeof XLSX==='undefined'){ alert('Excel library not available. Use CSV export.'); return; }
+  const rows=buildRows();
+  const ws=XLSX.utils.aoa_to_sheet([]);
+  XLSX.utils.sheet_add_aoa(ws,[[fmtWk(adminOff)+' — '+fmtRange(adminOff)]],{origin:'A1'});
+  XLSX.utils.sheet_add_aoa(ws,[['Time Span Starts from 9:00 A.M.']],{origin:'A2'});
+  XLSX.utils.sheet_add_aoa(ws,rows,{origin:'A3'});
+  ws['!merges']=[{s:{r:0,c:0},e:{r:0,c:7}},{s:{r:1,c:0},e:{r:1,c:7}}];
+  ws['!cols']=[{wch:14},...Array(7).fill({wch:20})];
+  const wb=XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb,ws,'TSC Schedule');
+  XLSX.writeFile(wb,'doin_tsc_'+wkKey(adminOff)+'.xlsx');
+}
+
+/* ══ TOAST / MSG UTILS ═══════════════════════════════════ */
+let _tid=0;
+function showToast(msg,cls){
+  const wrap=document.getElementById('toast-wrap'); if(!wrap)return;
+  const el=document.createElement('div'); el.className='toast '+(cls||'t-y'); el.textContent=msg; wrap.appendChild(el); ++_tid;
+  setTimeout(()=>{ el.style.opacity='0'; el.style.transform='translateX(16px)'; el.style.transition='all .35s'; setTimeout(()=>el.remove(),350); },3500);
+}
+function showMsg(el,type,text){
+  const map={r:'al-r',g:'al-g',y:'al-y'}; const icons={r:'❌',g:'✅',y:'⚠️'};
+  el.innerHTML=`<div class="alert ${map[type]||'al-y'}">${icons[type]||'ℹ️'} ${text}</div>`;
+}
+
+/* ══ INIT ════════════════════════════════════════════════ */
+lsLoad();
+populateMemberSel();
+renderLandingProg();
+renderCredGrid();
+initFirebase(); // connects to Firebase and removes loading overlay
+</script>
+</body>
+</html>
